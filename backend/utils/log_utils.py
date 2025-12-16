@@ -27,13 +27,14 @@ def log_action(action_by, action_type, target_table, details):
         query = """
             INSERT INTO logs (action_by, action_type, target_table, details)
             VALUES (%s, %s, %s, %s)
+            RETURNING log_id
         """
         
         # Convert action_type to uppercase
         cursor.execute(query, (action_by, action_type.upper() if action_type else None, target_table, details))
         conn.commit()
         
-        log_id = cursor.lastrowid
+        log_id = cursor.fetchone()['log_id']
         
         cursor.close()
         conn.close()

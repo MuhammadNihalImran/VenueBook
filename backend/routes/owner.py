@@ -31,11 +31,12 @@ def get_owner_dashboard(owner_id):
         # Lazy update: Mark confirmed bookings as completed if event_date < today
         cursor.execute("""
             UPDATE bookings b
-            JOIN venues v ON b.venue_id = v.venue_id
-            SET b.status = 'completed'
-            WHERE v.owner_id = %s 
+            SET status = 'completed'
+            FROM venues v
+            WHERE b.venue_id = v.venue_id
+              AND v.owner_id = %s 
               AND b.status = 'confirmed' 
-              AND b.event_date < CURDATE()
+              AND b.event_date < CURRENT_DATE
         """, (owner_id,))
         
         # Note: Ideally we should log this and notify users, but for lazy update in dashboard read, 
@@ -140,7 +141,7 @@ def get_owner_analytics(owner_id):
 
         # Yearly revenue summary
         cursor.execute("""
-            SELECT DATE_FORMAT(bp.payment_date, '%%Y') as year,
+            SELECT TO_CHAR(bp.payment_date, 'YYYY') as year,
                    SUM(bp.amount) as revenue
             FROM booking_payments bp
             JOIN bookings b ON bp.booking_id = b.booking_id
@@ -155,14 +156,14 @@ def get_owner_analytics(owner_id):
         monthly_revenue = []
         if year:
             cursor.execute("""
-                SELECT DATE_FORMAT(bp.payment_date, '%%m') as month,
+                SELECT TO_CHAR(bp.payment_date, 'MM') as month,
                        SUM(bp.amount) as revenue
                 FROM booking_payments bp
                 JOIN bookings b ON bp.booking_id = b.booking_id
                 JOIN venues v ON b.venue_id = v.venue_id
                 WHERE v.owner_id = %s 
                   AND bp.payment_status = 'completed'
-                  AND YEAR(bp.payment_date) = %s
+                  AND EXTRACT(YEAR FROM bp.payment_date) = %s
                 GROUP BY month
                 ORDER BY month ASC
             """, (owner_id, year))
@@ -298,11 +299,12 @@ def add_venue(owner_id):
             INSERT INTO venues 
             (owner_id, name, type, address, city, capacity, base_price, 
              description, status, rating, created_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'pending', 0.00, NOW())
+             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'pending', 0.00, CURRENT_TIMESTAMP)
+             RETURNING venue_id
         """, (owner_id, name, venue_type, address, city, capacity, 
               base_price, description))
         
-        venue_id = cursor.lastrowid
+        venue_id = cursor.fetchone()['venue_id']
         
         # Handle Facilities
         import json
@@ -333,8 +335,8 @@ def add_venue(owner_id):
                     for slot in slots:
                         cursor.execute("""
                             INSERT INTO venue_availability (venue_id, date, slot, is_available)
-                            VALUES (%s, %s, %s, 1)
-                            ON DUPLICATE KEY UPDATE is_available = 1
+                            VALUES (%s, %s, %s, TRUE)
+                            ON CONFLICT (venue_id, date, slot) DO UPDATE SET is_available = TRUE
                         """, (venue_id, date, slot))
             except Exception as e:
                 print("Error saving availability:", e)
@@ -414,7 +416,7 @@ def get_owner_venue_details(owner_id, venue_id):
         cursor.execute("""
             SELECT date, slot, is_available 
             FROM venue_availability 
-            WHERE venue_id = %s AND date >= CURDATE()
+            WHERE venue_id = %s AND date >= CURRENT_DATE
             ORDER BY date ASC
         """, (venue_id,))
         
@@ -476,7 +478,7 @@ def update_venue(owner_id, venue_id):
             try:
                 availability = json.loads(availability_json)
                 # Step 1: Clear future availability
-                cursor.execute("DELETE FROM venue_availability WHERE venue_id = %s AND date >= CURDATE()", (venue_id,))
+                cursor.execute("DELETE FROM venue_availability WHERE venue_id = %s AND date >= CURRENT_DATE", (venue_id,))
                 
                 # Step 2: Insert new availability
                 for item in availability:
@@ -590,8 +592,8 @@ def update_venue_availability(owner_id, venue_id):
         cursor.execute("""
             INSERT INTO venue_availability (venue_id, date, slot, is_available)
             VALUES (%s, %s, %s, %s)
-            ON DUPLICATE KEY UPDATE is_available = %s
-        """, (venue_id, date, slot, is_available, is_available))
+            ON CONFLICT (venue_id, date, slot) DO UPDATE SET is_available = EXCLUDED.is_available
+        """, (venue_id, date, slot, is_available))
         
         conn.commit()
         cursor.close()
@@ -644,9 +646,9 @@ def get_owner_bookings(owner_id):
             params.append(status)
         
         if date_range == 'last_7_days':
-            query += " AND b.event_date >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)"
+            query += " AND b.event_date >= CURRENT_DATE - INTERVAL '7 days'"
         elif date_range == 'this_month':
-            query += " AND MONTH(b.event_date) = MONTH(CURDATE()) AND YEAR(b.event_date) = YEAR(CURDATE())"
+            query += " AND EXTRACT(MONTH FROM b.event_date) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM b.event_date) = EXTRACT(YEAR FROM CURRENT_DATE)"
         elif date_range == 'custom' and date_start and date_end:
             query += " AND b.event_date BETWEEN %s AND %s"
             params.extend([date_start, date_end])

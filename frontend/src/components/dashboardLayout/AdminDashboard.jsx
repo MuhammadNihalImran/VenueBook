@@ -39,10 +39,10 @@ const AdminDashboard = () => {
             const data = await adminService.getDashboard(token);
 
             setStatsData({
-                totalVenues: data.stats.total_venues || 0,
-                totalBookings: data.stats.total_bookings || 0,
-                totalRevenue: data.stats.total_revenue ? `${(data.stats.total_revenue / 1000).toFixed(0)}K` : "0",
-                avgRating: data.stats.avg_rating ? `${data.stats.avg_rating} ⭐` : "0 ⭐"
+                totalVenues: data.stats?.total_venues || 0,
+                totalBookings: data.stats?.total_bookings || 0,
+                totalRevenue: data.stats?.total_revenue ? `${(data.stats.total_revenue / 1000).toFixed(0)}K` : "0",
+                avgRating: data.stats?.avg_rating ? `${data.stats.avg_rating} ⭐` : "0 ⭐"
             });
 
             setTopVenues(data.top_venues || []);

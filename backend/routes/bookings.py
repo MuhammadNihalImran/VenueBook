@@ -69,11 +69,12 @@ def create_booking():
         cursor.execute("""
             INSERT INTO bookings (user_id, venue_id, event_date, slot, event_type, 
                                  special_requirements, total_price, status, created_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, 'pending', NOW())
+            VALUES (%s, %s, %s, %s, %s, %s, %s, 'pending', CURRENT_TIMESTAMP)
+            RETURNING booking_id
         """, (request.user_id, venue_id, event_date, slot, event_type, 
               special_requirements, amount))
         
-        booking_id = cursor.lastrowid
+        booking_id = cursor.fetchone()['booking_id']
         
         # Add customer details
         cursor.execute("""
@@ -93,14 +94,14 @@ def create_booking():
         cursor.execute("""
             INSERT INTO booking_payments 
             (booking_id, amount, method, trx_id, payment_status, payment_date)
-            VALUES (%s, %s, %s, %s, 'pending', NOW())
+            VALUES (%s, %s, %s, %s, 'pending', CURRENT_TIMESTAMP)
         """, (booking_id, amount, payment_method, trx_id))
         
         # Update venue availability
         cursor.execute("""
             INSERT INTO venue_availability (venue_id, date, slot, is_available)
-            VALUES (%s, %s, %s, 0)
-            ON DUPLICATE KEY UPDATE is_available = 0
+            VALUES (%s, %s, %s, FALSE)
+            ON CONFLICT (venue_id, date, slot) DO UPDATE SET is_available = FALSE
         """, (venue_id, event_date, slot))
         
         # Create notification for owner
@@ -113,7 +114,7 @@ def create_booking():
                 cursor.execute("""
                     INSERT INTO notifications 
                     (user_id, title, message, type, booking_id, venue_id, is_read, created_at)
-                    VALUES (%s, %s, %s, 'booking', %s, %s, 0, NOW())
+                    VALUES (%s, %s, %s, 'booking', %s, %s, FALSE, CURRENT_TIMESTAMP)
                 """, (owner_user['user_id'], 'New Booking Request', 
                       f'New booking request for {event_type}', booking_id, venue_id))
         

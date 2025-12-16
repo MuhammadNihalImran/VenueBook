@@ -29,17 +29,18 @@ def create_notification(user_id, title, message, notification_type='system', boo
         
         query = """
             INSERT INTO notifications (user_id, title, message, type, booking_id, venue_id, created_at)
-            VALUES (%s, %s, %s, %s, %s, %s, NOW())
+            VALUES (%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+            RETURNING notification_id
         """
         
-        # Note: Added NOW() explicit insert to match retrieval if needed, 
+        # Note: Added CURRENT_TIMESTAMP explicit insert to match retrieval if needed, 
         # though DB usually handles default CURRENT_TIMESTAMP.
         # But for socket emission we need the time.
         
         cursor.execute(query, (user_id, title, message, notification_type, booking_id, venue_id))
         conn.commit()
         
-        notification_id = cursor.lastrowid
+        notification_id = cursor.fetchone()['notification_id']
         
         cursor.close()
         conn.close()
@@ -86,12 +87,12 @@ def notify_booking_created(booking_id):
     """
     try:
         conn = get_db_connection()
-        cursor = conn.cursor(dictionary=True)
+        cursor = conn.cursor()
         
         # Get booking and venue details
         query = """
             SELECT b.booking_id, b.event_type, b.event_date, b.slot,
-                   v.venue_id, v.venue_name, v.owner_id,
+                   v.venue_id, v.name as venue_name, v.owner_id,
                    u.fullname as customer_name
             FROM bookings b
             JOIN venues v ON b.venue_id = v.venue_id
@@ -133,12 +134,12 @@ def notify_booking_status_changed(booking_id, new_status):
     """
     try:
         conn = get_db_connection()
-        cursor = conn.cursor(dictionary=True)
+        cursor = conn.cursor()
         
         # Get booking details
         query = """
             SELECT b.booking_id, b.user_id, b.event_type, b.event_date,
-                   v.venue_id, v.venue_name
+                   v.venue_id, v.name as venue_name
             FROM bookings b
             JOIN venues v ON b.venue_id = v.venue_id
             WHERE b.booking_id = %s
@@ -183,12 +184,12 @@ def notify_booking_completed_review_request(booking_id):
     """
     try:
         conn = get_db_connection()
-        cursor = conn.cursor(dictionary=True)
+        cursor = conn.cursor()
         
         # Get booking details
         query = """
             SELECT b.booking_id, b.user_id, b.event_type,
-                   v.venue_id, v.venue_name
+                   v.venue_id, v.name as venue_name
             FROM bookings b
             JOIN venues v ON b.venue_id = v.venue_id
             WHERE b.booking_id = %s
@@ -228,11 +229,11 @@ def notify_venue_status_changed(venue_id, new_status):
     """
     try:
         conn = get_db_connection()
-        cursor = conn.cursor(dictionary=True)
+        cursor = conn.cursor()
         
         # Get venue details
         query = """
-            SELECT venue_id, venue_name, owner_id
+            SELECT venue_id, name as venue_name, owner_id
             FROM venues
             WHERE venue_id = %s
         """
@@ -275,12 +276,12 @@ def notify_payment_received(payment_id):
     """
     try:
         conn = get_db_connection()
-        cursor = conn.cursor(dictionary=True)
+        cursor = conn.cursor()
         
         # Get payment details
         query = """
             SELECT p.payment_id, p.amount, p.payment_method,
-                   b.booking_id, v.venue_id, v.venue_name, v.owner_id
+                   b.booking_id, v.venue_id, v.name as venue_name, v.owner_id
             FROM payments p
             JOIN bookings b ON p.booking_id = b.booking_id
             JOIN venues v ON b.venue_id = v.venue_id
@@ -321,11 +322,11 @@ def notify_new_review(venue_id, rating):
     """
     try:
         conn = get_db_connection()
-        cursor = conn.cursor(dictionary=True)
+        cursor = conn.cursor()
         
         # Get venue details
         query = """
-            SELECT venue_id, venue_name, owner_id
+            SELECT venue_id, name as venue_name, owner_id
             FROM venues
             WHERE venue_id = %s
         """
@@ -363,11 +364,11 @@ def notify_admins_new_venue(venue_id):
     """
     try:
         conn = get_db_connection()
-        cursor = conn.cursor(dictionary=True)
+        cursor = conn.cursor()
         
         # Get venue and owner details
         query = """
-            SELECT v.venue_id, v.venue_name, v.city, v.type,
+            SELECT v.venue_id, v.name as venue_name, v.city, v.type,
                    u.user_id as owner_id, u.fullname as owner_name
             FROM venues v
             JOIN users u ON v.owner_id = u.user_id

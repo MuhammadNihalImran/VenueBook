@@ -27,8 +27,25 @@ def create_app():
     """Create and configure the Flask application."""
     app = Flask(__name__)
 
+    # Custom JSON Encoder for Decimal and DateTime
+    from flask.json.provider import DefaultJSONProvider
+    from datetime import datetime, date
+    from decimal import Decimal
+
+    class CustomJSONProvider(DefaultJSONProvider):
+        def default(self, obj):
+            if isinstance(obj, Decimal):
+                return float(obj)
+            if isinstance(obj, (datetime, date)):
+                return obj.isoformat()
+            return super().default(obj)
+
+    app.json = CustomJSONProvider(app)
+
     # Load configuration
     app.config.from_object(Config)
+    
+    print(f"[DEBUG] DATABASE_URL loaded: {'Yes' if app.config.get('DATABASE_URL') else 'No'}")
 
     # Initialize CORS
     CORS(app, origins=Config.CORS_ORIGINS)
@@ -46,10 +63,10 @@ def create_app():
     # Initialize SupabaseManager
     app.supabase_manager = SupabaseManager()
     if app.supabase_manager.initialize():
-        print("[✅] Supabase connected successfully!")
+        print("[OK] Supabase connected successfully!")
     else:
         print(
-            "[❌] Failed to connect to Supabase. Check your SUPABASE_URL and SUPABASE_KEY."
+            "[ERROR] Failed to connect to Supabase. Check your SUPABASE_URL and SUPABASE_KEY."
         )
 
     # Optional: attach to `g` for request-level access

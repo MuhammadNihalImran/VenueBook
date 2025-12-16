@@ -375,7 +375,10 @@ def generate_information_bot_response(user_question, conversation_id=None):
     question_lower = user_question.lower().strip()
     
     # If it's just a greeting or thank you, respond casually without querying DB
-    if any(keyword in question_lower for keyword in casual_keywords) and len(user_question.split()) < 8:
+    # Fix: Use regex to match whole words only (prevents "which" matching "hi")
+    matched_casual = next((k for k in casual_keywords if re.search(r'\b' + re.escape(k) + r'\b', question_lower)), None)
+    
+    if matched_casual and len(user_question.split()) < 8:
         casual_responses = {
             'hello': "Hello! 👋 I'm VenueBot, your venue booking assistant. I can help you find information about our venues, bookings, reviews, and more. What would you like to know?",
             'hi': "Hi there! 😊 I'm here to help you with any questions about our venues and bookings. Just ask away!",
@@ -386,8 +389,9 @@ def generate_information_bot_response(user_question, conversation_id=None):
             'how are you': "I'm doing great, thanks for asking! 😊 How can I assist you today?",
         }
         
+        # Check specific responses using whole word matching
         for keyword, response in casual_responses.items():
-            if keyword in question_lower:
+            if re.search(r'\b' + re.escape(keyword) + r'\b', question_lower):
                 return response
         
         return "Hello! 😊 I'm VenueBot. I can help you find information about venues, bookings, reviews, and analytics. What would you like to know?"
@@ -544,7 +548,7 @@ We're here to help resolve any issues quickly! 💪"""
     results, error = execute_safe_query(sql_query)
     
     if error:
-        return f"Oops, I ran into a technical issue while looking that up. Could you try asking in a different way? 🤔"
+        return f"Oops, I ran into a technical issue while looking that up: {error}. Could you try asking in a different way? 🤔"
     
     # Step 8: Format results
     response = format_query_results(user_question, results, sql_query, is_recommendation)

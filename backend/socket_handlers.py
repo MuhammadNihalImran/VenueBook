@@ -120,9 +120,10 @@ def register_socket_handlers(socketio):
             cursor.execute("""
                 INSERT INTO messages (conversation_id, sender_id, content) 
                 VALUES (%s, %s, %s)
+                RETURNING message_id
             """, (conversation_id, sender_id, content))
             
-            message_id = cursor.lastrowid
+            message_id = cursor.fetchone()['message_id']
             
             # Update conversation timestamp
             cursor.execute("""
@@ -155,9 +156,10 @@ def register_socket_handlers(socketio):
                 cursor.execute("""
                     INSERT INTO messages (conversation_id, sender_id, content) 
                     VALUES (%s, %s, %s)
+                    RETURNING message_id
                 """, (conversation_id, 4, ai_text))
                 
-                ai_msg_id = cursor.lastrowid
+                ai_msg_id = cursor.fetchone()['message_id']
                 
                 # Update timestamp again
                 cursor.execute("""

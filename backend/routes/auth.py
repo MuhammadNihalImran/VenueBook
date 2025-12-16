@@ -52,10 +52,11 @@ def signup():
         # Insert user
         cursor.execute("""
             INSERT INTO users (name, email, password, phone, role, created_at)
-            VALUES (%s, %s, %s, %s, %s, NOW())
+            VALUES (%s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+            RETURNING user_id
         """, (name, email, hashed_password.decode('utf-8'), phone, role))
         
-        user_id = cursor.lastrowid
+        user_id = cursor.fetchone()['user_id']
         
         # If role is owner, create owner record
         if role == 'owner':
@@ -63,7 +64,7 @@ def signup():
             cnic = data.get('cnic')
             cursor.execute("""
                 INSERT INTO owners (user_id, business_name, cnic, verification_status, joined_at)
-                VALUES (%s, %s, %s, 'pending', NOW())
+                VALUES (%s, %s, %s, 'pending', CURRENT_TIMESTAMP)
             """, (user_id, business_name, cnic))
         
         conn.commit()

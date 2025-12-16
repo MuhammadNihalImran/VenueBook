@@ -299,8 +299,11 @@ def create_review(venue_id):
         cursor.execute("""
             INSERT INTO venue_reviews 
             (user_id, venue_id, rating, review_text, review_date)
-            VALUES (%s, %s, %s, %s, NOW())
+            VALUES (%s, %s, %s, %s, CURRENT_TIMESTAMP)
+            RETURNING review_id
         """, (request.user_id, venue_id, rating, review_text))
+        
+        review_id = cursor.fetchone()['review_id']
         
         # Update venue rating
         cursor.execute("""
@@ -314,7 +317,6 @@ def create_review(venue_id):
         """, (venue_id, venue_id))
         
         conn.commit()
-        review_id = cursor.lastrowid
         cursor.close()
         conn.close()
         

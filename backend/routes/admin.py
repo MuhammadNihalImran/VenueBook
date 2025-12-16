@@ -76,7 +76,7 @@ def get_admin_dashboard():
         # Monthly revenue chart data (keeping this as it's useful for charts if needed, 
         # though user didn't explicitly ask for it to be removed, better to have it)
         cursor.execute("""
-            SELECT DATE_FORMAT(payment_date, '%%Y-%%m') as month, SUM(amount) as revenue
+            SELECT TO_CHAR(payment_date, 'YYYY-MM') as month, SUM(amount) as revenue
             FROM booking_payments
             WHERE payment_status = 'completed'
             GROUP BY month
@@ -118,7 +118,8 @@ def get_admin_users():
         search = request.args.get('search', '')
         sort_by = request.args.get('sort_by', 'created_at')
         page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 10, type=int)
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 50, type=int)
         
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -296,7 +297,8 @@ def get_admin_owners():
         search = request.args.get('search', '')
         sort_by = request.args.get('sort_by', 'joined_at')
         page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 10, type=int)
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 50, type=int)
         
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -306,7 +308,7 @@ def get_admin_owners():
                    o.owner_id, o.business_name, o.cnic, o.verification_status
             FROM users u
             LEFT JOIN owners o ON u.user_id = o.user_id
-            WHERE LOWER(u.role) = 'owner'
+            WHERE u.role = 'owner'
         """
         params = []
         
@@ -457,7 +459,7 @@ def verify_owner(owner_id):
         message = f"Your owner verification has been {status}."
         cursor.execute("""
             INSERT INTO notifications (user_id, title, message, type, is_read, created_at)
-            VALUES (%s, 'Verification Update', %s, 'system', 0, NOW())
+            VALUES (%s, 'Verification Update', %s, 'system', FALSE, CURRENT_TIMESTAMP)
         """, (user_id, message))
         
         conn.commit()
@@ -520,7 +522,8 @@ def get_admin_venues():
         search = request.args.get('search', '')
         sort_by = request.args.get('sort_by', 'created_at')
         page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 10, type=int)
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 50, type=int)
         
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -745,7 +748,8 @@ def get_admin_bookings():
         search = request.args.get('search', '')
         sort_by = request.args.get('sort_by', 'event_date')
         page = request.args.get('page', 1, type=int)
-        per_page = 10
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 50, type=int)
         
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -1233,10 +1237,10 @@ def get_admin_analytics():
         # Yearly Revenue (Global) - Filtered by Year
         cursor.execute("""
             SELECT 
-                DATE_FORMAT(bp.payment_date, '%%Y-%%m') as month,
+                TO_CHAR(bp.payment_date, 'YYYY-MM') as month,
                 COALESCE(SUM(bp.amount), 0) as revenue
             FROM booking_payments bp
-            WHERE bp.payment_status = 'completed' AND YEAR(bp.payment_date) = %s
+            WHERE bp.payment_status = 'completed' AND EXTRACT(YEAR FROM bp.payment_date) = %s
             GROUP BY month
             ORDER BY month ASC
         """, (year,))

@@ -244,7 +244,7 @@ def get_user_conversations(user_id):
                    o.user_id as owner_user_id,
                    (SELECT content FROM messages WHERE conversation_id = c.conversation_id ORDER BY created_at DESC LIMIT 1) as last_message,
                    (SELECT created_at FROM messages WHERE conversation_id = c.conversation_id ORDER BY created_at DESC LIMIT 1) as last_message_time,
-                   (SELECT COUNT(*) FROM messages WHERE conversation_id = c.conversation_id AND is_read = 0 AND sender_id != %s) as unread_count
+                   (SELECT COUNT(*) FROM messages WHERE conversation_id = c.conversation_id AND is_read = FALSE AND sender_id != %s) as unread_count
             FROM conversations c
             LEFT JOIN venues v ON c.venue_id = v.venue_id
             LEFT JOIN owners o ON c.owner_id = o.owner_id
@@ -373,18 +373,20 @@ def create_conversation():
              insert_sql = """
                 INSERT INTO conversations (user_id, admin_id, conversation_type)
                 VALUES (%s, %s, 'customer_admin')
+                RETURNING conversation_id
             """
              insert_params = (user_id, admin_id)
         else:
              insert_sql = """
                 INSERT INTO conversations (user_id, owner_id, venue_id, conversation_type)
                 VALUES (%s, %s, %s, 'customer_owner')
+                RETURNING conversation_id
             """
              insert_params = (user_id, owner_id, venue_id)
              
         cursor.execute(insert_sql, insert_params)
         
-        new_id = cursor.lastrowid
+        new_id = cursor.fetchone()['conversation_id']
         conn.commit()
         cursor.close()
         conn.close()
@@ -448,8 +450,8 @@ def get_conversation_messages(conversation_id):
         # So we just mark all messages NOT sent by me as read.
         cursor.execute("""
             UPDATE messages 
-            SET is_read = 1 
-            WHERE conversation_id = %s AND sender_id != %s AND is_read = 0
+            SET is_read = TRUE 
+            WHERE conversation_id = %s AND sender_id != %s AND is_read = FALSE
         """, (conversation_id, request.user_id))
         conn.commit()
         
@@ -492,7 +494,7 @@ def get_user_notifications(user_id):
         cursor.execute("""
             SELECT COUNT(*) as unread_count
             FROM notifications
-            WHERE user_id = %s AND is_read = 0
+            WHERE user_id = %s AND is_read = FALSE
         """, (user_id,))
         unread_count = cursor.fetchone()['unread_count']
         
@@ -521,8 +523,8 @@ def mark_all_notifications_read(user_id):
         
         cursor.execute("""
             UPDATE notifications
-            SET is_read = 1
-            WHERE user_id = %s AND is_read = 0
+            SET is_read = TRUE
+            WHERE user_id = %s AND is_read = FALSE
         """, (user_id,))
         
         conn.commit()

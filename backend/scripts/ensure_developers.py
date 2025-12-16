@@ -46,7 +46,7 @@ def ensure_developers():
                  print(f"Creating Venue for {dev['name']}...")
                  cursor.execute("""
                     INSERT INTO venues (owner_id, name, type, address, city, description, status, base_price, capacity, rating, created_at)
-                    VALUES (%s, %s, 'Office', 'Developer HQ', 'Karachi', 'Official Developer Contact', 'active', 0, 10, 5.0, NOW())
+                    VALUES (%s, %s, 'Office', 'Developer HQ', 'Karachi', 'Official Developer Contact', 'active', 0, 10, 5.0, CURRENT_TIMESTAMP)
                  """, (owner_id, f"{dev['name']}'s Desk"))
                  venue_id = cursor.lastrowid
                  print(f" -> Created Venue ID: {venue_id}")

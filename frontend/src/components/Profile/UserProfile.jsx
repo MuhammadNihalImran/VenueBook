@@ -7,7 +7,7 @@ import {
     Building2, LayoutDashboard, Calendar, Star, Settings, LogOut, Shield,
     CheckCircle, XCircle, User, Mail, Phone, CalendarDays, MapPin, Edit2, Camera, AlertCircle
 } from 'lucide-react';
-import { API_BASE_URL } from '../../services/api';
+import { API_BASE_URL, userService } from '../../services/api';
 
 const UserProfile = () => {
     const { user, logout } = useAuth();
@@ -15,25 +15,25 @@ const UserProfile = () => {
     const [profileData, setProfileData] = useState(null);
     const [loading, setLoading] = useState(true);
 
+    const [error, setError] = useState(null);
+
     useEffect(() => {
         const fetchProfileData = async () => {
             try {
+                setLoading(true);
                 const token = localStorage.getItem('token');
                 if (!token || !user) return;
 
                 const userId = user.user_id || user.id;
-                const response = await fetch(`${API_BASE_URL}/api/users/${userId}/profile`, {
-                    headers: {
-                        'Authorization': `Bearer ${token}`
-                    }
-                });
+                console.log('Fetching profile for:', userId); // Debug log
 
-                if (response.ok) {
-                    const data = await response.json();
-                    setProfileData(data);
-                }
-            } catch (error) {
-                console.error('Error fetching profile:', error);
+                const data = await userService.getProfile(userId, token);
+                console.log('Profile data received:', data); // Debug log
+                setProfileData(data);
+                setError(null);
+            } catch (err) {
+                console.error('Error fetching profile:', err);
+                setError(err.message || 'Failed to load profile data');
             } finally {
                 setLoading(false);
             }
@@ -114,6 +114,13 @@ const UserProfile = () => {
                                 </h2>
                             </div>
 
+                            {error && (
+                                <div className="mx-6 mt-4 p-3 bg-red-50 text-red-700 text-sm rounded-lg border border-red-200 flex items-center gap-2">
+                                    <AlertCircle size={16} />
+                                    <span>{error}</span>
+                                </div>
+                            )}
+
                             <div className="p-6">
                                 {loading ? (
                                     <div className="flex justify-center py-8">
@@ -141,7 +148,7 @@ const UserProfile = () => {
                                                 <label className="text-sm font-medium text-gray-500">Member Since</label>
                                                 <div className="text-gray-900 font-medium flex items-center gap-2">
                                                     <CalendarDays size={16} className="text-gray-400" />
-                                                    {formatDate(profileData?.created_at)}
+                                                    {formatDate(profileData?.created_at || user.created_at)}
                                                 </div>
                                             </div>
                                         </div>
